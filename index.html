@@ -1,0 +1,1102 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Новогодняя Своя Игра</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800;900&display=swap" rel="stylesheet" />
+
+  <style>
+    /* Базовые стили и новогодняя темная тема */
+    :root {
+      --bg-main: #061311;
+      --bg-card: #0c221e;
+      --bg-card-hover: #13352f;
+      --accent-gold: #f7c948;
+      --accent-red: #dc2626;
+      --accent-blue: #34d399;
+      --text-main: #f8fafc;
+      --text-muted: #94a3b8;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      font-family: 'Inter', system-ui, -apple-system, sans-serif;
+      background-color: var(--bg-main);
+      background-image:
+        radial-gradient(circle at 12% 18%, rgba(220, 38, 38, 0.16), transparent 40%),
+        radial-gradient(circle at 88% 12%, rgba(247, 201, 72, 0.14), transparent 38%),
+        radial-gradient(circle at 50% 90%, rgba(16, 185, 129, 0.16), transparent 45%);
+      color: var(--text-main);
+      min-height: 100vh;
+      margin: 0;
+      overflow-x: hidden;
+    }
+
+    /* Легкий новогодний снегопад */
+    .snow-container {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      z-index: 1;
+      overflow: hidden;
+    }
+
+    .snowflake {
+      position: absolute;
+      top: -12px;
+      color: rgba(255, 255, 255, 0.65);
+      user-select: none;
+      animation-name: snowfall;
+      animation-timing-function: linear;
+      animation-iteration-count: infinite;
+    }
+
+    @keyframes snowfall {
+      0% {
+        transform: translateY(-10px) translateX(0) rotate(0deg);
+      }
+      50% {
+        transform: translateY(50vh) translateX(18px) rotate(180deg);
+      }
+      100% {
+        transform: translateY(105vh) translateX(-12px) rotate(360deg);
+      }
+    }
+
+    /* Карточка с баллами */
+    .quiz-cell {
+      background: linear-gradient(145deg, #10302a 0%, #0a1f1b 100%);
+      border: 1px solid rgba(247, 201, 72, 0.25);
+      box-shadow: 0 4px 14px rgba(0, 0, 0, 0.35);
+      transition: transform 0.18s ease, border-color 0.18s ease, box-shadow 0.18s ease, background 0.18s ease;
+    }
+
+    .quiz-cell:hover:not(:disabled) {
+      transform: translateY(-3px);
+      border-color: var(--accent-gold);
+      background: linear-gradient(145deg, #16423a 0%, #0f2c26 100%);
+      box-shadow: 0 8px 24px rgba(247, 201, 72, 0.22);
+    }
+
+    .quiz-cell:active:not(:disabled) {
+      transform: translateY(0);
+    }
+
+    /* Сыгранная (неактивная) карточка */
+    .quiz-cell.played {
+      background: #071412;
+      border-color: rgba(148, 163, 184, 0.1);
+      color: rgba(148, 163, 184, 0.22);
+      box-shadow: none;
+      cursor: default;
+      text-decoration: line-through;
+    }
+
+    /* Плавное появление */
+    @keyframes fadeIn {
+      from {
+        opacity: 0;
+        transform: translateY(10px) scale(0.98);
+      }
+      to {
+        opacity: 1;
+        transform: translateY(0) scale(1);
+      }
+    }
+
+    .fade-in {
+      animation: fadeIn 0.28s ease-out forwards;
+    }
+
+    /* Скрытая кнопка админ-панели */
+    .admin-trigger {
+      opacity: 0.18;
+      transition: opacity 0.2s ease, transform 0.2s ease;
+    }
+
+    .admin-trigger:hover {
+      opacity: 0.9;
+      transform: rotate(25deg);
+    }
+
+    /* Аккуратный скроллбар для админ-панели */
+    .custom-scroll::-webkit-scrollbar {
+      width: 6px;
+    }
+    .custom-scroll::-webkit-scrollbar-track {
+      background: #061311;
+    }
+    .custom-scroll::-webkit-scrollbar-thumb {
+      background: #1a473f;
+      border-radius: 999px;
+    }
+  </style>
+</head>
+<body class="flex flex-col min-h-screen">
+
+  <!-- Слой новогоднего снегопада -->
+  <div id="snow-container" class="snow-container" aria-hidden="true"></div>
+
+  <!-- ===================================================================== -->
+  <!-- 1. ЭКРАН ВХОДА (защита кодовым словом)                                -->
+  <!-- ===================================================================== -->
+  <div id="login-screen" class="fixed inset-0 z-40 flex items-center justify-center p-4 bg-[#061311]/95">
+    <div class="w-full max-w-md bg-[#0c221e]/95 border border-amber-400/30 rounded-3xl p-8 sm:p-10 shadow-2xl fade-in text-center">
+      <div class="inline-flex items-center justify-center w-16 h-16 rounded-2xl bg-red-500/15 border border-amber-400/40 text-3xl mb-5">
+        🎄
+      </div>
+      <h1 id="login-title" class="text-2xl sm:text-3xl font-extrabold tracking-tight text-white mb-2">
+        Своя Игра
+      </h1>
+      <p class="text-emerald-200/70 text-sm mb-7">
+        Введите кодовое слово, чтобы начать игру
+      </p>
+
+      <form id="login-form" class="space-y-4">
+        <input
+          id="code-input"
+          type="text"
+          autocomplete="off"
+          placeholder="Кодовое слово..."
+          class="w-full px-5 py-3.5 rounded-2xl bg-[#061311] border border-emerald-800/80 text-white text-center text-lg font-semibold placeholder-emerald-200/30 focus:outline-none focus:border-amber-400 focus:ring-2 focus:ring-amber-400/20 transition"
+        />
+        <p id="login-error" class="hidden text-rose-400 text-sm font-medium">
+          Неверное кодовое слово. Попробуйте ещё раз!
+        </p>
+        <button
+          type="submit"
+          class="w-full py-3.5 rounded-2xl bg-gradient-to-r from-amber-400 to-yellow-500 hover:from-amber-300 hover:to-yellow-400 text-[#061311] font-extrabold text-lg shadow-lg shadow-amber-500/20 transition cursor-pointer"
+        >
+          Войти
+        </button>
+      </form>
+    </div>
+  </div>
+
+  <!-- ===================================================================== -->
+  <!-- 2. ОСНОВНОЙ ЭКРАН (Игровое поле)                                      -->
+  <!-- ===================================================================== -->
+  <div id="game-screen" class="relative z-10 hidden flex-1 flex flex-col max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8">
+    <!-- Верхняя панель: название, счет, кнопки -->
+    <header class="flex flex-col md:flex-row items-center justify-between gap-4 mb-6 sm:mb-8 pb-5 border-b border-emerald-900/70">
+      <div class="text-center md:text-left">
+        <h1 id="game-title" class="text-2xl sm:text-3xl lg:text-4xl font-black tracking-tight text-white">
+          Своя Игра
+        </h1>
+        <p class="text-emerald-200/70 text-xs sm:text-sm mt-1">
+          ✨ Выбирайте тему и стоимость вопроса • За ошибку баллы вычитаются
+        </p>
+      </div>
+
+      <div class="flex flex-wrap items-center justify-center gap-3 sm:gap-4">
+        <!-- Блок счета -->
+        <div class="flex items-center gap-3 bg-[#0c221e] border border-amber-400/35 rounded-2xl px-5 py-2.5 shadow-lg">
+          <span class="text-xs sm:text-sm font-bold uppercase tracking-wider text-emerald-200/70">Счёт:</span>
+          <span id="score-display" class="text-2xl sm:text-3xl font-black text-amber-400 tabular-nums leading-none">
+            0
+          </span>
+        </div>
+
+        <!-- Кнопка сброса / выхода -->
+        <button
+          id="reset-btn"
+          type="button"
+          class="px-4 py-2.5 rounded-2xl bg-[#0c221e] hover:bg-[#13352f] border border-emerald-800/80 text-emerald-100 text-xs sm:text-sm font-semibold transition cursor-pointer"
+        >
+          Сбросить игру
+        </button>
+        <button
+          id="logout-btn"
+          type="button"
+          class="px-4 py-2.5 rounded-2xl bg-[#0c221e] hover:bg-rose-950/60 border border-emerald-800/80 hover:border-rose-500/50 text-emerald-100 hover:text-rose-200 text-xs sm:text-sm font-semibold transition cursor-pointer"
+        >
+          Выйти
+        </button>
+      </div>
+    </header>
+
+    <!-- Игровая сетка 5×5 -->
+    <main class="flex-1 flex flex-col justify-center">
+      <div id="board-grid" class="grid grid-cols-1 md:grid-cols-5 gap-3 sm:gap-4 items-stretch">
+        <!-- Колонки и карточки генерируются через JS -->
+      </div>
+    </main>
+  </div>
+
+  <!-- ===================================================================== -->
+  <!-- 3. МОДАЛЬНОЕ ОКНО ВОПРОСА                                             -->
+  <!-- ===================================================================== -->
+  <div id="question-modal" class="hidden fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-6 bg-black/80 backdrop-blur-sm">
+    <div class="relative w-full max-w-3xl max-h-[92vh] overflow-y-auto custom-scroll bg-[#0c221e] border border-amber-400/35 rounded-3xl p-6 sm:p-8 shadow-2xl fade-in">
+      <!-- Крестик закрытия -->
+      <button
+        id="close-modal-btn"
+        type="button"
+        aria-label="Закрыть окно"
+        class="absolute top-4 right-4 w-10 h-10 rounded-full bg-[#061311] hover:bg-[#13352f] border border-emerald-800/80 text-emerald-100 hover:text-white flex items-center justify-center text-xl font-bold transition cursor-pointer"
+      >
+        ✕
+      </button>
+
+      <!-- Шапка: тема и стоимость -->
+      <div class="text-center mb-6 pr-8 pl-8">
+        <p id="modal-topic" class="text-emerald-300 text-sm sm:text-base font-bold uppercase tracking-wider mb-1">
+          Тема
+        </p>
+        <h2 id="modal-points" class="text-3xl sm:text-4xl font-black text-amber-400 tabular-nums">
+          300 баллов
+        </h2>
+      </div>
+
+      <!-- Текст вопроса -->
+      <div class="bg-[#061311]/70 border border-emerald-900/70 rounded-2xl p-5 sm:p-7 mb-5 text-center">
+        <p id="modal-question-text" class="text-lg sm:text-2xl font-bold text-white leading-relaxed">
+          Текст вопроса
+        </p>
+        <div id="modal-question-image-wrap" class="hidden mt-5 flex justify-center">
+          <img
+            id="modal-question-image"
+            src=""
+            alt="Иллюстрация к вопросу"
+            class="max-h-72 sm:max-h-80 w-auto rounded-2xl border border-emerald-800/70 object-contain shadow-lg"
+            onerror="this.parentElement.classList.add('hidden')"
+          />
+        </div>
+      </div>
+
+      <!-- Блок ответа (изначально скрыт) -->
+      <div id="answer-section" class="hidden bg-emerald-950/50 border border-emerald-500/40 rounded-2xl p-5 sm:p-6 mb-5 text-center fade-in">
+        <p class="text-xs font-bold uppercase tracking-wider text-emerald-400 mb-2">
+          Правильный ответ
+        </p>
+        <p id="modal-answer-text" class="text-lg sm:text-2xl font-extrabold text-emerald-100 leading-relaxed">
+          Ответ
+        </p>
+        <div id="modal-answer-image-wrap" class="hidden mt-4 flex justify-center">
+          <img
+            id="modal-answer-image"
+            src=""
+            alt="Иллюстрация к ответу"
+            class="max-h-64 w-auto rounded-2xl border border-emerald-500/40 object-contain shadow-lg"
+            onerror="this.parentElement.classList.add('hidden')"
+          />
+        </div>
+      </div>
+
+      <!-- Кнопки управления вопросом -->
+      <div class="flex flex-col gap-3">
+        <button
+          id="show-answer-btn"
+          type="button"
+          class="w-full py-4 rounded-2xl bg-gradient-to-r from-amber-400 to-yellow-500 hover:from-amber-300 hover:to-yellow-400 text-[#061311] font-extrabold text-lg shadow-lg transition cursor-pointer"
+        >
+          Показать ответ
+        </button>
+
+        <div id="judge-buttons" class="hidden flex flex-col sm:flex-row gap-3">
+          <button
+            id="correct-btn"
+            type="button"
+            class="flex-1 px-6 py-4 rounded-2xl bg-emerald-500/20 hover:bg-emerald-500/30 border border-emerald-500/50 text-emerald-200 font-bold text-lg transition cursor-pointer"
+          >
+            Правильно (+100)
+          </button>
+          <button
+            id="wrong-btn"
+            type="button"
+            class="flex-1 px-6 py-4 rounded-2xl bg-rose-500/20 hover:bg-rose-500/30 border border-rose-500/50 text-rose-200 font-bold text-lg transition cursor-pointer"
+          >
+            Неправильно (-100)
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===================================================================== -->
+  <!-- 4. СКРЫТАЯ АДМИН-ПАНЕЛЬ (едва заметная шестерёнка внизу справа)       -->
+  <!-- ===================================================================== -->
+  <button
+    id="admin-open-btn"
+    type="button"
+    title="Настройки квиза"
+    aria-label="Открыть настройки квиза"
+    class="admin-trigger fixed bottom-3 right-3 z-30 w-9 h-9 rounded-full bg-[#0c221e] border border-emerald-800/70 text-emerald-200 flex items-center justify-center text-base cursor-pointer"
+  >
+    ⚙
+  </button>
+
+  <div id="admin-modal" class="hidden fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-6 bg-black/85 backdrop-blur-sm">
+    <div class="relative w-full max-w-4xl max-h-[92vh] flex flex-col bg-[#0c221e] border border-amber-400/30 rounded-3xl shadow-2xl overflow-hidden">
+      <!-- Шапка админки -->
+      <div class="flex items-center justify-between px-6 py-4 border-b border-emerald-900/70 bg-[#081916]">
+        <div>
+          <h2 class="text-lg sm:text-xl font-extrabold text-white">Панель настройки квиза</h2>
+          <p class="text-xs text-emerald-200/60">Все изменения сохраняются локально в браузере</p>
+        </div>
+        <button
+          id="admin-close-btn"
+          type="button"
+          class="w-9 h-9 rounded-full bg-[#0c221e] hover:bg-[#13352f] border border-emerald-800 text-emerald-100 flex items-center justify-center font-bold cursor-pointer"
+        >
+          ✕
+        </button>
+      </div>
+
+      <!-- Содержимое с прокруткой -->
+      <div class="flex-1 overflow-y-auto custom-scroll p-6 space-y-6">
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <div>
+            <label class="block text-xs font-bold uppercase tracking-wider text-emerald-200/70 mb-1.5">
+              Название квиза
+            </label>
+            <input
+              id="admin-title-input"
+              type="text"
+              class="w-full px-4 py-2.5 rounded-xl bg-[#061311] border border-emerald-800 text-white text-sm focus:outline-none focus:border-amber-400"
+            />
+          </div>
+          <div>
+            <label class="block text-xs font-bold uppercase tracking-wider text-emerald-200/70 mb-1.5">
+              Секретное слово для входа
+            </label>
+            <input
+              id="admin-code-input"
+              type="text"
+              class="w-full px-4 py-2.5 rounded-xl bg-[#061311] border border-emerald-800 text-white text-sm focus:outline-none focus:border-amber-400"
+            />
+          </div>
+        </div>
+
+        <div id="admin-topics-container" class="space-y-5">
+          <!-- Поля тем и вопросов генерируются через JS -->
+        </div>
+      </div>
+
+      <!-- Футер админки -->
+      <div class="flex flex-wrap items-center justify-between gap-3 px-6 py-4 border-t border-emerald-900/70 bg-[#081916]">
+        <button
+          id="admin-reset-defaults-btn"
+          type="button"
+          class="px-4 py-2.5 rounded-xl bg-rose-500/15 hover:bg-rose-500/25 border border-rose-500/40 text-rose-200 text-xs sm:text-sm font-semibold cursor-pointer"
+        >
+          Сбросить к вопросам из кода
+        </button>
+        <div class="flex items-center gap-3">
+          <span id="admin-saved-badge" class="hidden text-emerald-400 text-xs font-bold">
+            ✓ Сохранено
+          </span>
+          <button
+            id="admin-save-btn"
+            type="button"
+            class="px-5 py-2.5 rounded-xl bg-amber-400 hover:bg-amber-300 text-[#061311] text-sm font-extrabold cursor-pointer"
+          >
+            Сохранить изменения
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // =========================================================================
+    // ⚙️ ОСНОВНЫЕ НАСТРОЙКИ КВИЗА (редактируйте прямо здесь)
+    // =========================================================================
+
+    // Кодовое слово для входа (проверяется без учёта регистра и пробелов)
+    const SECRET_CODE = "СЕКРЕТ";
+
+    // Название квиза (отображается на экране входа, в шапке и во вкладке браузера)
+    const QUIZ_TITLE = "Новогодняя Своя Игра";
+
+    // Вопросы и темы (5 тем по 5 вопросов)
+    // image / answerImage — прямая ссылка на картинку или пустая строка ""
+    const QUIZ_DATA = [
+      {
+        title: "Новогоднее кино",
+        questions: [
+          {
+            points: 100,
+            question: "Как зовут мальчика, которого забыли дома на Рождество в фильме «Один дома»?",
+            image: "",
+            answer: "Кевин Маккаллистер",
+            answerImage: ""
+          },
+          {
+            points: 200,
+            question: "Какой салат традиционно считается главным символом новогоднего стола?",
+            image: "",
+            answer: "Оливье",
+            answerImage: ""
+          },
+          {
+            points: 300,
+            question: "Как зовут зелёного персонажа, который пытался украсть Рождество?",
+            image: "",
+            answer: "Гринч",
+            answerImage: ""
+          },
+          {
+            points: 400,
+            question: "В каком городе происходит действие фильма «Ирония судьбы, или С лёгким паром!» после перелёта Жени Лукашина?",
+            image: "",
+            answer: "В Ленинграде (Санкт-Петербурге)",
+            answerImage: ""
+          },
+          {
+            points: 500,
+            question: "Какой транспорт вёз детей на Северный полюс в одноимённом мультфильме 2004 года?",
+            image: "",
+            answer: "Полярный экспресс",
+            answerImage: ""
+          }
+        ]
+      },
+      {
+        title: "Зимние традиции",
+        questions: [
+          {
+            points: 100,
+            question: "Какое дерево чаще всего наряжают на Новый год?",
+            image: "",
+            answer: "Ёлка (ель)",
+            answerImage: ""
+          },
+          {
+            points: 200,
+            question: "Какой фрукт по аромату сильнее всего ассоциируется с Новым годом?",
+            image: "",
+            answer: "Мандарин",
+            answerImage: ""
+          },
+          {
+            points: 300,
+            question: "Сколько раз бьют куранты в полночь?",
+            image: "",
+            answer: "12 раз",
+            answerImage: ""
+          },
+          {
+            points: 400,
+            question: "В какой стране принято съедать 12 виноградин под бой курантов?",
+            image: "",
+            answer: "В Испании",
+            answerImage: ""
+          },
+          {
+            points: 500,
+            question: "Как называется японская традиция наряжать ветки сосны и бамбука у входа в дом?",
+            image: "",
+            answer: "Кадомацу",
+            answerImage: ""
+          }
+        ]
+      },
+      {
+        title: "Мемы и котики",
+        questions: [
+          {
+            points: 100,
+            question: "Какое животное чаще всего роняет новогоднюю ёлку на видео в интернете?",
+            image: "",
+            answer: "Кот",
+            answerImage: ""
+          },
+          {
+            points: 200,
+            question: "Что обычно оставляют Деду Морозу или Санте на столе в фильмах?",
+            image: "",
+            answer: "Молоко и печенье",
+            answerImage: ""
+          },
+          {
+            points: 300,
+            question: "Этот кот стал главным героем вопроса за 300 баллов. Замените текст на свой и при желании добавьте ссылку в поле image!",
+            image: "",
+            answer: "Пример ответа про кота",
+            answerImage: ""
+          },
+          {
+            points: 400,
+            question: "Как называют оленёнка Санты с красным светящимся носом?",
+            image: "",
+            answer: "Рудольф",
+            answerImage: ""
+          },
+          {
+            points: 500,
+            question: "Какая песня из рекламы Coca-Cola мгновенно создаёт новогоднее настроение?",
+            image: "",
+            answer: "«Праздник к нам приходит» (Holidays Are Coming)",
+            answerImage: ""
+          }
+        ]
+      },
+      {
+        title: "Музыка и хиты",
+        questions: [
+          {
+            points: 100,
+            question: "Закончите строчку: «В лесу родилась...»",
+            image: "",
+            answer: "«...ёлочка»",
+            answerImage: ""
+          },
+          {
+            points: 200,
+            question: "Кто поёт легендарный рождественский хит «Last Christmas»?",
+            image: "",
+            answer: "Wham! (Джордж Майкл)",
+            answerImage: ""
+          },
+          {
+            points: 300,
+            question: "Из какого балета Чайковского взята самая известная зимняя «волшебная» мелодия?",
+            image: "",
+            answer: "«Щелкунчик»",
+            answerImage: ""
+          },
+          {
+            points: 400,
+            question: "Какая группа исполняет песню «Happy New Year»?",
+            image: "",
+            answer: "ABBA",
+            answerImage: ""
+          },
+          {
+            points: 500,
+            question: "Какая певица прославила рождественский хит «All I Want for Christmas Is You»?",
+            image: "",
+            answer: "Мэрайя Кэри",
+            answerImage: ""
+          }
+        ]
+      },
+      {
+        title: "Обо всём на свете",
+        questions: [
+          {
+            points: 100,
+            question: "Какого цвета шуба у классического Деда Мороза?",
+            image: "",
+            answer: "Красная (иногда синяя)",
+            answerImage: ""
+          },
+          {
+            points: 200,
+            question: "Сколько месяцев в году?",
+            image: "",
+            answer: "12",
+            answerImage: ""
+          },
+          {
+            points: 300,
+            question: "Какое небесное тело особенно часто изображают на верхушке новогодней ёлки?",
+            image: "",
+            answer: "Звезду",
+            answerImage: ""
+          },
+          {
+            points: 400,
+            question: "Какая страна считается официальной родиной Санта-Клауса (регион Лапландия)?",
+            image: "",
+            answer: "Финляндия",
+            answerImage: ""
+          },
+          {
+            points: 500,
+            question: "Какой химический элемент отвечает за яркий зелёный цвет некоторых фейерверков?",
+            image: "",
+            answer: "Барий",
+            answerImage: ""
+          }
+        ]
+      }
+    ];
+
+    // =========================================================================
+    // ЛОГИКА ПРИЛОЖЕНИЯ (менять ниже не нужно)
+    // =========================================================================
+
+    const STORAGE_KEY_STATE = "svoya_igra_ny_state_v1";
+    const STORAGE_KEY_CONFIG = "svoya_igra_ny_config_v1";
+
+    let activeConfig = {
+      secretCode: SECRET_CODE,
+      quizTitle: QUIZ_TITLE,
+      quizData: structuredClone(QUIZ_DATA)
+    };
+
+    let state = {
+      authenticated: false,
+      score: 0,
+      playedIds: []
+    };
+
+    let activeQuestion = null;
+
+    // Элементы DOM
+    const loginScreen = document.getElementById("login-screen");
+    const gameScreen = document.getElementById("game-screen");
+    const loginForm = document.getElementById("login-form");
+    const codeInput = document.getElementById("code-input");
+    const loginError = document.getElementById("login-error");
+    const loginTitle = document.getElementById("login-title");
+    const gameTitle = document.getElementById("game-title");
+    const scoreDisplay = document.getElementById("score-display");
+    const boardGrid = document.getElementById("board-grid");
+    const resetBtn = document.getElementById("reset-btn");
+    const logoutBtn = document.getElementById("logout-btn");
+
+    // Модальное окно вопроса
+    const questionModal = document.getElementById("question-modal");
+    const closeModalBtn = document.getElementById("close-modal-btn");
+    const modalTopic = document.getElementById("modal-topic");
+    const modalPoints = document.getElementById("modal-points");
+    const modalQuestionText = document.getElementById("modal-question-text");
+    const modalQuestionImageWrap = document.getElementById("modal-question-image-wrap");
+    const modalQuestionImage = document.getElementById("modal-question-image");
+    const answerSection = document.getElementById("answer-section");
+    const modalAnswerText = document.getElementById("modal-answer-text");
+    const modalAnswerImageWrap = document.getElementById("modal-answer-image-wrap");
+    const modalAnswerImage = document.getElementById("modal-answer-image");
+    const showAnswerBtn = document.getElementById("show-answer-btn");
+    const judgeButtons = document.getElementById("judge-buttons");
+    const correctBtn = document.getElementById("correct-btn");
+    const wrongBtn = document.getElementById("wrong-btn");
+
+    // Админ-панель
+    const adminOpenBtn = document.getElementById("admin-open-btn");
+    const adminModal = document.getElementById("admin-modal");
+    const adminCloseBtn = document.getElementById("admin-close-btn");
+    const adminTitleInput = document.getElementById("admin-title-input");
+    const adminCodeInput = document.getElementById("admin-code-input");
+    const adminTopicsContainer = document.getElementById("admin-topics-container");
+    const adminSaveBtn = document.getElementById("admin-save-btn");
+    const adminResetDefaultsBtn = document.getElementById("admin-reset-defaults-btn");
+    const adminSavedBadge = document.getElementById("admin-saved-badge");
+
+    // Загрузка конфигурации (из localStorage, если была изменена в админке)
+    function loadConfig() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY_CONFIG);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          if (parsed && Array.isArray(parsed.quizData)) {
+            activeConfig = parsed;
+          }
+        }
+      } catch (e) {
+        console.warn("Не удалось загрузить настройки из localStorage", e);
+      }
+    }
+
+    function saveConfig() {
+      try {
+        localStorage.setItem(STORAGE_KEY_CONFIG, JSON.stringify(activeConfig));
+      } catch (e) {
+        console.warn("Не удалось сохранить настройки", e);
+      }
+    }
+
+    // Загрузка / сохранение состояния игры
+    function loadState() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY_STATE);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          if (parsed) {
+            state.authenticated = Boolean(parsed.authenticated);
+            state.score = Number(parsed.score) || 0;
+            state.playedIds = Array.isArray(parsed.playedIds) ? parsed.playedIds : [];
+          }
+        }
+      } catch (e) {
+        console.warn("Не удалось загрузить прогресс игры", e);
+      }
+    }
+
+    function saveState() {
+      try {
+        localStorage.setItem(STORAGE_KEY_STATE, JSON.stringify(state));
+      } catch (e) {
+        console.warn("Не удалось сохранить прогресс игры", e);
+      }
+    }
+
+    function updateScore() {
+      scoreDisplay.textContent = String(state.score);
+    }
+
+    function updateScreenVisibility() {
+      if (state.authenticated) {
+        loginScreen.classList.add("hidden");
+        gameScreen.classList.remove("hidden");
+      } else {
+        gameScreen.classList.add("hidden");
+        loginScreen.classList.remove("hidden");
+      }
+    }
+
+    // Отрисовка игрового поля 5×5 с ровным выравниванием
+    function renderBoard() {
+      boardGrid.innerHTML = "";
+
+      activeConfig.quizData.forEach((topic, tIndex) => {
+        const column = document.createElement("div");
+        column.className = "flex flex-col gap-3 sm:gap-4";
+
+        // Заголовок темы (фиксированная высота, чтобы все ряды чисел стояли ровно)
+        const header = document.createElement("div");
+        header.className =
+          "bg-gradient-to-b from-[#13332d] to-[#0d2420] border border-amber-400/30 rounded-2xl p-3 sm:p-4 h-20 md:h-24 flex items-center justify-center text-center shadow-md";
+        const titleEl = document.createElement("h2");
+        titleEl.className = "text-sm sm:text-base lg:text-lg font-extrabold text-amber-50 leading-tight line-clamp-2";
+        titleEl.textContent = topic.title;
+        header.appendChild(titleEl);
+        column.appendChild(header);
+
+        // Карточки с баллами
+        topic.questions.forEach((q, qIndex) => {
+          const qId = `${tIndex}-${qIndex}`;
+          const isPlayed = state.playedIds.includes(qId);
+
+          const btn = document.createElement("button");
+          btn.type = "button";
+          btn.disabled = isPlayed;
+          btn.className =
+            "quiz-cell rounded-2xl h-16 sm:h-20 md:h-24 flex items-center justify-center text-2xl sm:text-3xl font-black tabular-nums leading-none cursor-pointer " +
+            (isPlayed ? "played" : "text-amber-400");
+          btn.textContent = String(q.points);
+
+          if (!isPlayed) {
+            btn.addEventListener("click", () => openQuestionModal(topic.title, q, qId));
+          }
+
+          column.appendChild(btn);
+        });
+
+        boardGrid.appendChild(column);
+      });
+    }
+
+    // Открытие окна вопроса
+    function openQuestionModal(topicTitle, q, qId) {
+      activeQuestion = { ...q, id: qId };
+
+      modalTopic.textContent = topicTitle;
+      modalPoints.textContent = `${q.points} баллов`;
+      modalQuestionText.textContent = q.question;
+
+      if (q.image && q.image.trim() !== "") {
+        modalQuestionImage.src = q.image.trim();
+        modalQuestionImageWrap.classList.remove("hidden");
+      } else {
+        modalQuestionImage.src = "";
+        modalQuestionImageWrap.classList.add("hidden");
+      }
+
+      modalAnswerText.textContent = q.answer;
+      if (q.answerImage && q.answerImage.trim() !== "") {
+        modalAnswerImage.src = q.answerImage.trim();
+        modalAnswerImageWrap.classList.remove("hidden");
+      } else {
+        modalAnswerImage.src = "";
+        modalAnswerImageWrap.classList.add("hidden");
+      }
+
+      answerSection.classList.add("hidden");
+      judgeButtons.classList.add("hidden");
+      showAnswerBtn.classList.remove("hidden");
+      correctBtn.textContent = `Правильно (+${q.points})`;
+      wrongBtn.textContent = `Неправильно (-${q.points})`;
+
+      questionModal.classList.remove("hidden");
+      document.body.style.overflow = "hidden";
+    }
+
+    function closeQuestionModal() {
+      questionModal.classList.add("hidden");
+      document.body.style.overflow = "";
+      activeQuestion = null;
+    }
+
+    // Завершение вопроса (правильно или неправильно)
+    function finishQuestion(isCorrect) {
+      if (!activeQuestion) return;
+
+      if (!state.playedIds.includes(activeQuestion.id)) {
+        state.playedIds.push(activeQuestion.id);
+      }
+
+      if (isCorrect) {
+        state.score += Number(activeQuestion.points) || 0;
+      } else {
+        state.score -= Number(activeQuestion.points) || 0;
+      }
+
+      saveState();
+      updateScore();
+      renderBoard();
+      closeQuestionModal();
+    }
+
+    // Обработчики событий экрана входа и игры
+    loginForm.addEventListener("submit", (e) => {
+      e.preventDefault();
+      const entered = codeInput.value.trim().toLowerCase();
+      const expected = String(activeConfig.secretCode || "").trim().toLowerCase();
+
+      if (entered === expected) {
+        loginError.classList.add("hidden");
+        state.authenticated = true;
+        saveState();
+        updateScreenVisibility();
+      } else {
+        loginError.classList.remove("hidden");
+      }
+    });
+
+    resetBtn.addEventListener("click", () => {
+      state.score = 0;
+      state.playedIds = [];
+      saveState();
+      updateScore();
+      renderBoard();
+    });
+
+    logoutBtn.addEventListener("click", () => {
+      state.authenticated = false;
+      codeInput.value = "";
+      saveState();
+      updateScreenVisibility();
+    });
+
+    closeModalBtn.addEventListener("click", closeQuestionModal);
+    questionModal.addEventListener("click", (e) => {
+      if (e.target === questionModal) closeQuestionModal();
+    });
+
+    showAnswerBtn.addEventListener("click", () => {
+      showAnswerBtn.classList.add("hidden");
+      answerSection.classList.remove("hidden");
+      judgeButtons.classList.remove("hidden");
+    });
+
+    correctBtn.addEventListener("click", () => finishQuestion(true));
+    wrongBtn.addEventListener("click", () => finishQuestion(false));
+
+    // =========================================================================
+    // АДМИН-ПАНЕЛЬ
+    // =========================================================================
+    function renderAdminFields() {
+      adminTitleInput.value = activeConfig.quizTitle;
+      adminCodeInput.value = activeConfig.secretCode;
+      adminTopicsContainer.innerHTML = "";
+
+      activeConfig.quizData.forEach((topic, tIndex) => {
+        const card = document.createElement("div");
+        card.className = "bg-[#061311]/80 border border-emerald-900/70 rounded-2xl p-4 space-y-3";
+
+        const topicHeader = document.createElement("div");
+        topicHeader.innerHTML = `
+          <label class="block text-xs font-bold uppercase tracking-wider text-amber-400 mb-1">
+            Тема ${tIndex + 1}
+          </label>
+          <input
+            type="text"
+            data-topic-title="${tIndex}"
+            value="${escapeHtml(topic.title)}"
+            class="w-full px-3.5 py-2 rounded-xl bg-[#0c221e] border border-emerald-800 text-white text-sm font-semibold focus:outline-none focus:border-amber-400"
+          />
+        `;
+        card.appendChild(topicHeader);
+
+        topic.questions.forEach((q, qIndex) => {
+          const qWrap = document.createElement("div");
+          qWrap.className = "grid grid-cols-1 md:grid-cols-12 gap-2 pt-3 border-t border-emerald-900/50";
+          qWrap.innerHTML = `
+            <div class="md:col-span-2">
+              <label class="block text-[10px] uppercase text-emerald-200/50 mb-0.5">Баллы</label>
+              <input
+                type="number"
+                data-t="${tIndex}"
+                data-q="${qIndex}"
+                data-field="points"
+                value="${q.points}"
+                class="w-full px-2.5 py-1.5 rounded-lg bg-[#0c221e] border border-emerald-800 text-amber-400 text-xs font-bold focus:outline-none focus:border-amber-400"
+              />
+            </div>
+            <div class="md:col-span-5">
+              <label class="block text-[10px] uppercase text-emerald-200/50 mb-0.5">Вопрос</label>
+              <input
+                type="text"
+                data-t="${tIndex}"
+                data-q="${qIndex}"
+                data-field="question"
+                value="${escapeHtml(q.question)}"
+                class="w-full px-2.5 py-1.5 rounded-lg bg-[#0c221e] border border-emerald-800 text-white text-xs focus:outline-none focus:border-amber-400"
+              />
+            </div>
+            <div class="md:col-span-5">
+              <label class="block text-[10px] uppercase text-emerald-200/50 mb-0.5">Ответ</label>
+              <input
+                type="text"
+                data-t="${tIndex}"
+                data-q="${qIndex}"
+                data-field="answer"
+                value="${escapeHtml(q.answer)}"
+                class="w-full px-2.5 py-1.5 rounded-lg bg-[#0c221e] border border-emerald-800 text-emerald-200 text-xs focus:outline-none focus:border-amber-400"
+              />
+            </div>
+            <div class="md:col-span-6">
+              <label class="block text-[10px] uppercase text-emerald-200/50 mb-0.5">Картинка к вопросу (ссылка или пусто)</label>
+              <input
+                type="text"
+                data-t="${tIndex}"
+                data-q="${qIndex}"
+                data-field="image"
+                value="${escapeHtml(q.image || "")}"
+                placeholder="https://... или images/cat.jpg"
+                class="w-full px-2.5 py-1.5 rounded-lg bg-[#0c221e] border border-emerald-800 text-emerald-100/80 text-xs focus:outline-none focus:border-amber-400"
+              />
+            </div>
+            <div class="md:col-span-6">
+              <label class="block text-[10px] uppercase text-emerald-200/50 mb-0.5">Картинка к ответу (ссылка или пусто)</label>
+              <input
+                type="text"
+                data-t="${tIndex}"
+                data-q="${qIndex}"
+                data-field="answerImage"
+                value="${escapeHtml(q.answerImage || "")}"
+                placeholder="https://... или пусто"
+                class="w-full px-2.5 py-1.5 rounded-lg bg-[#0c221e] border border-emerald-800 text-emerald-100/80 text-xs focus:outline-none focus:border-amber-400"
+              />
+            </div>
+          `;
+          card.appendChild(qWrap);
+        });
+
+        adminTopicsContainer.appendChild(card);
+      });
+    }
+
+    function escapeHtml(str) {
+      return String(str)
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;");
+    }
+
+    adminOpenBtn.addEventListener("click", () => {
+      renderAdminFields();
+      adminSavedBadge.classList.add("hidden");
+      adminModal.classList.remove("hidden");
+      document.body.style.overflow = "hidden";
+    });
+
+    adminCloseBtn.addEventListener("click", () => {
+      adminModal.classList.add("hidden");
+      document.body.style.overflow = "";
+    });
+
+    adminModal.addEventListener("click", (e) => {
+      if (e.target === adminModal) {
+        adminModal.classList.add("hidden");
+        document.body.style.overflow = "";
+      }
+    });
+
+    adminSaveBtn.addEventListener("click", () => {
+      activeConfig.quizTitle = adminTitleInput.value.trim() || QUIZ_TITLE;
+      activeConfig.secretCode = adminCodeInput.value.trim() || SECRET_CODE;
+
+      adminTopicsContainer.querySelectorAll("[data-topic-title]").forEach((input) => {
+        const tIdx = Number(input.getAttribute("data-topic-title"));
+        if (activeConfig.quizData[tIdx]) {
+          activeConfig.quizData[tIdx].title = input.value.trim() || `Тема ${tIdx + 1}`;
+        }
+      });
+
+      adminTopicsContainer.querySelectorAll("[data-field]").forEach((input) => {
+        const tIdx = Number(input.getAttribute("data-t"));
+        const qIdx = Number(input.getAttribute("data-q"));
+        const field = input.getAttribute("data-field");
+        const target = activeConfig.quizData[tIdx]?.questions[qIdx];
+        if (!target) return;
+
+        if (field === "points") {
+          target.points = Number(input.value) || 0;
+        } else {
+          target[field] = input.value.trim();
+        }
+      });
+
+      saveConfig();
+      document.title = activeConfig.quizTitle;
+      loginTitle.textContent = activeConfig.quizTitle;
+      gameTitle.textContent = activeConfig.quizTitle;
+      renderBoard();
+
+      adminSavedBadge.classList.remove("hidden");
+      setTimeout(() => adminSavedBadge.classList.add("hidden"), 2000);
+    });
+
+    adminResetDefaultsBtn.addEventListener("click", () => {
+      localStorage.removeItem(STORAGE_KEY_CONFIG);
+      activeConfig = {
+        secretCode: SECRET_CODE,
+        quizTitle: QUIZ_TITLE,
+        quizData: structuredClone(QUIZ_DATA)
+      };
+      document.title = activeConfig.quizTitle;
+      loginTitle.textContent = activeConfig.quizTitle;
+      gameTitle.textContent = activeConfig.quizTitle;
+      renderAdminFields();
+      renderBoard();
+    });
+
+    // Создание лёгкого новогоднего снегопада
+    function initSnow() {
+      const container = document.getElementById("snow-container");
+      if (!container) return;
+      const flakes = ["❄", "❅", "❆", "•"];
+      for (let i = 0; i < 28; i++) {
+        const flake = document.createElement("span");
+        flake.className = "snowflake";
+        flake.textContent = flakes[Math.floor(Math.random() * flakes.length)];
+        flake.style.left = `${Math.random() * 100}%`;
+        flake.style.fontSize = `${10 + Math.random() * 14}px`;
+        flake.style.animationDuration = `${8 + Math.random() * 12}s`;
+        flake.style.animationDelay = `${Math.random() * -20}s`;
+        flake.style.opacity = (0.25 + Math.random() * 0.55).toFixed(2);
+        container.appendChild(flake);
+      }
+    }
+
+    // Инициализация приложения
+    function init() {
+      initSnow();
+      loadConfig();
+      document.title = activeConfig.quizTitle;
+      loginTitle.textContent = activeConfig.quizTitle;
+      gameTitle.textContent = activeConfig.quizTitle;
+
+      loadState();
+      updateScore();
+      renderBoard();
+      updateScreenVisibility();
+    }
+
+    init();
+  </script>
+</body>
+</html>
