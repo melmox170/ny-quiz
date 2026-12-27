@@ -339,7 +339,7 @@
       <div class="flex items-center justify-between px-6 py-4 border-b border-emerald-900/70 bg-[#081916]">
         <div>
           <h2 class="text-lg sm:text-xl font-extrabold text-white">Панель настройки квиза</h2>
-          <p class="text-xs text-emerald-200/60">Все изменения сохраняются локально в браузере</p>
+          <p class="text-xs text-emerald-200/60">Изменения сохраняются в облаке и доступны на всех устройствах</p>
         </div>
         <button
           id="admin-close-btn"
@@ -391,7 +391,7 @@
         </button>
         <div class="flex items-center gap-3">
           <span id="admin-saved-badge" class="hidden text-emerald-400 text-xs font-bold">
-            ✓ Сохранено
+            ✓ Сохранено в облаке
           </span>
           <button
             id="admin-save-btn"
@@ -405,7 +405,13 @@
     </div>
   </div>
 
-  <script>
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+    import { getAuth, signInAnonymously, signInWithCustomToken } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+    import { getFirestore, doc, setDoc, deleteDoc, onSnapshot } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
+    // =========================================================================
+    // ⚙️ ОСНОВНЫЕ НАСТРОЙКИ КВИЗА (базовые значения)
     // =========================================================================
     // ⚙️ ОСНОВНЫЕ НАСТРОЙКИ КВИЗА (редактируйте прямо здесь)
     // =========================================================================
@@ -420,201 +426,203 @@
     // image / answerImage — прямая ссылка на картинку или пустая строка ""
     const QUIZ_DATA = [
       {
-        title: "Новогоднее кино",
+        title: "Нейросети",
         questions: [
           {
             points: 100,
-            question: "Как зовут мальчика, которого забыли дома на Рождество в фильме «Один дома»?",
-            image: "",
-            answer: "Кевин Маккаллистер",
+            question: "Какая нейросеть изображена?",
+            image: "https://static.rustore.ru/imgproxy/JOr-y7bLWZRdJ5arlIKG_m8WvpJOMRvoAGSLNp-OpHk/preset:vk_og_img/plain/https://static.rustore.ru/2026/4/3/ab/apk/2063575322/content/ICON/ac5ee063-b0d4-4d8d-a950-59b768fd0e30.png@webp",
+            answer: "Алиса AI",
             answerImage: ""
           },
           {
             points: 200,
-            question: "Какой салат традиционно считается главным символом новогоднего стола?",
-            image: "",
-            answer: "Оливье",
+            question: "Какая нейросеть изображена?",
+            image: "https://pbs.twimg.com/profile_images/1940093473564073984/jiafRcO0_400x400.png",
+            answer: "Gemini",
             answerImage: ""
           },
           {
             points: 300,
-            question: "Как зовут зелёного персонажа, который пытался украсть Рождество?",
-            image: "",
-            answer: "Гринч",
+            question: "Какая нейросеть изображена?",
+            image: "https://upload.wikimedia.org/wikipedia/commons/e/ef/ChatGPT-Logo.svg",
+            answer: "ChatGPT",
             answerImage: ""
           },
           {
             points: 400,
-            question: "В каком городе происходит действие фильма «Ирония судьбы, или С лёгким паром!» после перелёта Жени Лукашина?",
-            image: "",
-            answer: "В Ленинграде (Санкт-Петербурге)",
+            question: "Какая нейросеть изображена?",
+            image: "https://upload.wikimedia.org/wikipedia/commons/b/b0/Claude_AI_symbol.svg",
+            answer: "Claude",
             answerImage: ""
           },
           {
             points: 500,
-            question: "Какой транспорт вёз детей на Северный полюс в одноимённом мультфильме 2004 года?",
-            image: "",
-            answer: "Полярный экспресс",
+            question: "Какая нейросеть изображена?",
+            image: "https://postium.ru/wp-content/uploads/2025/06/grok.png",
+            answer: "Grok",
             answerImage: ""
           }
         ]
       },
       {
-        title: "Зимние традиции",
+        title: "Даты",
         questions: [
           {
             points: 100,
-            question: "Какое дерево чаще всего наряжают на Новый год?",
+            question: "Мой день рождения?",
             image: "",
-            answer: "Ёлка (ель)",
+            answer: "17.03.2010",
             answerImage: ""
           },
           {
             points: 200,
-            question: "Какой фрукт по аромату сильнее всего ассоциируется с Новым годом?",
+            question: "День рождения моего отца??",
             image: "",
-            answer: "Мандарин",
+            answer: "25.05.1982",
             answerImage: ""
           },
           {
             points: 300,
-            question: "Сколько раз бьют куранты в полночь?",
+            question: "День рождения Елисея?",
             image: "",
-            answer: "12 раз",
+            answer: "17.08.2010",
             answerImage: ""
           },
           {
             points: 400,
-            question: "В какой стране принято съедать 12 виноградин под бой курантов?",
+            question: "Когда Диане подарили сертификат на шугарин в её адвенте?",
             image: "",
-            answer: "В Испании",
+            answer: "25.12.2026",
             answerImage: ""
           },
           {
             points: 500,
-            question: "Как называется японская традиция наряжать ветки сосны и бамбука у входа в дом?",
+            question: "День рождения Мелании?",
             image: "",
-            answer: "Кадомацу",
+            answer: "29.11.2011",
             answerImage: ""
           }
         ]
       },
       {
-        title: "Мемы и котики",
+        title: "Разное",
         questions: [
           {
             points: 100,
-            question: "Какое животное чаще всего роняет новогоднюю ёлку на видео в интернете?",
+            question: "Как зовут моего кота?",
             image: "",
-            answer: "Кот",
+            answer: "Микки",
             answerImage: ""
           },
           {
             points: 200,
-            question: "Что обычно оставляют Деду Морозу или Санте на столе в фильмах?",
+            question: "Модификатор + на -?",
             image: "",
-            answer: "Молоко и печенье",
-            answerImage: ""
+            answer: "",
+            answerImage: "",
+            isModifierInvert: true
           },
           {
             points: 300,
-            question: "Этот кот стал главным героем вопроса за 300 баллов. Замените текст на свой и при желании добавьте ссылку в поле image!",
+            question: "Мой любимый цвет?",
             image: "",
-            answer: "Пример ответа про кота",
+            answer: "Белый",
             answerImage: ""
           },
           {
             points: 400,
-            question: "Как называют оленёнка Санты с красным светящимся носом?",
+            question: "Кем работает моя мама?",
             image: "",
-            answer: "Рудольф",
+            answer: "Продавец/кассир",
             answerImage: ""
           },
           {
             points: 500,
-            question: "Какая песня из рекламы Coca-Cola мгновенно создаёт новогоднее настроение?",
+            question: "Где работает мой одноклассник Андрей Панов?",
             image: "",
-            answer: "«Праздник к нам приходит» (Holidays Are Coming)",
+            answer: "На Озон складе/OZON JOB",
             answerImage: ""
           }
         ]
       },
       {
-        title: "Музыка и хиты",
+        title: "Шутки Дианы",
         questions: [
           {
             points: 100,
-            question: "Закончите строчку: «В лесу родилась...»",
+            question: "Как мы в сообщения называем Диану?",
             image: "",
-            answer: "«...ёлочка»",
+            answer: "дивана",
             answerImage: ""
           },
           {
             points: 200,
-            question: "Кто поёт легендарный рождественский хит «Last Christmas»?",
+            question: "Топ 3 шутки которые не любит Диана?",
             image: "",
-            answer: "Wham! (Джордж Майкл)",
+            answer: "1.ЛГБТ 2.Елисей 3.Тупая",
             answerImage: ""
           },
           {
             points: 300,
-            question: "Из какого балета Чайковского взята самая известная зимняя «волшебная» мелодия?",
+            question: "Название колонки/кличка Дианы?",
             image: "",
-            answer: "«Щелкунчик»",
+            answer: "Гайдабурёнок",
             answerImage: ""
           },
           {
             points: 400,
-            question: "Какая группа исполняет песню «Happy New Year»?",
+            question: "Шутка/фраза которая меня очень бесит?",
             image: "",
-            answer: "ABBA",
+            answer: "Да это понятное дело!!!",
             answerImage: ""
           },
           {
             points: 500,
-            question: "Какая певица прославила рождественский хит «All I Want for Christmas Is You»?",
+            question: "Как связаны БРБРПАТАПИМ и Диана?",
             image: "",
-            answer: "Мэрайя Кэри",
+            answer: "Телефончик потапим",
             answerImage: ""
           }
         ]
       },
       {
-        title: "Обо всём на свете",
+        title: "Новогодние темки",
         questions: [
           {
             points: 100,
-            question: "Какого цвета шуба у классического Деда Мороза?",
+            question: "Модификатор: Подсказки открыты!",
             image: "",
-            answer: "Красная (иногда синяя)",
-            answerImage: ""
+            answer: "Теперь вы можете использовать подсказки от ведущего (баллы не начисляются и не списываются).",
+            answerImage: "",
+            isModifierHints: true
           },
           {
             points: 200,
-            question: "Сколько месяцев в году?",
+            question: "Дед мороз и Санта это одно и тоже?",
             image: "",
-            answer: "12",
+            answer: "Нет",
             answerImage: ""
           },
           {
             points: 300,
-            question: "Какое небесное тело особенно часто изображают на верхушке новогодней ёлки?",
+            question: "Правда ли, что знаменитый красно-белый костюм Санта-Клауса впервые придумала и нарисовала компания Coca-Cola в 1930-х годах?",
             image: "",
-            answer: "Звезду",
+            answer: "Нет, это миф",
             answerImage: ""
           },
           {
             points: 400,
-            question: "Какая страна считается официальной родиной Санта-Клауса (регион Лапландия)?",
+            question: "Правда ли, что «Джингл Беллз» (Jingle Bells) вообще-то песня не про Новый год и не про Рождество?",
             image: "",
-            answer: "Финляндия",
+            answer: "Правда. Её написали в 1857 году специально к Дню благодарения (в конце ноября), просто про зимние катания на санях. О Рождестве там нет ни слова.",
             answerImage: ""
           },
           {
             points: 500,
-            question: "Какой химический элемент отвечает за яркий зелёный цвет некоторых фейерверков?",
+            question: "Сколько оленей в упряжке Санты?",
             image: "",
-            answer: "Барий",
+            answer: "Девять",
             answerImage: ""
           }
         ]
@@ -625,8 +633,13 @@
     // ЛОГИКА ПРИЛОЖЕНИЯ (менять ниже не нужно)
     // =========================================================================
 
-    const STORAGE_KEY_STATE = "svoya_igra_ny_state_v1";
-    const STORAGE_KEY_CONFIG = "svoya_igra_ny_config_v1";
+    const appId = typeof __app_id !== 'undefined' ? __app_id : 'default-app-id';
+    const hasFirebaseConfig = typeof __firebase_config !== 'undefined';
+
+    let db = null;
+    let auth = null;
+    let currentUser = null;
+    let configDocRef = null;
 
     let activeConfig = {
       secretCode: SECRET_CODE,
@@ -634,6 +647,7 @@
       quizData: structuredClone(QUIZ_DATA)
     };
 
+    // Временное состояние текущей сессии
     let state = {
       authenticated: false,
       score: 0,
@@ -683,51 +697,84 @@
     const adminResetDefaultsBtn = document.getElementById("admin-reset-defaults-btn");
     const adminSavedBadge = document.getElementById("admin-saved-badge");
 
-    // Загрузка конфигурации (из localStorage, если была изменена в админке)
-    function loadConfig() {
+    // Обновление заголовков и поля при изменении настроек
+    function applyConfigToUI() {
+      document.title = activeConfig.quizTitle;
+      loginTitle.textContent = activeConfig.quizTitle;
+      gameTitle.textContent = activeConfig.quizTitle;
+      renderBoard();
+      if (!adminModal.classList.contains("hidden")) {
+        renderAdminFields();
+      }
+    }
+
+    // Инициализация облачного хранилища
+    async function initCloudSync() {
+      if (!hasFirebaseConfig) {
+        return;
+      }
+
       try {
-        const raw = localStorage.getItem(STORAGE_KEY_CONFIG);
-        if (raw) {
-          const parsed = JSON.parse(raw);
-          if (parsed && Array.isArray(parsed.quizData)) {
-            activeConfig = parsed;
-          }
+        const firebaseConfig = JSON.parse(__firebase_config);
+        const app = initializeApp(firebaseConfig);
+        db = getFirestore(app);
+        auth = getAuth(app);
+
+        if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
+          const cred = await signInWithCustomToken(auth, __initial_auth_token);
+          currentUser = cred.user;
+        } else {
+          const cred = await signInAnonymously(auth);
+          currentUser = cred.user;
         }
-      } catch (e) {
-        console.warn("Не удалось загрузить настройки из localStorage", e);
-      }
-    }
 
-    function saveConfig() {
-      try {
-        localStorage.setItem(STORAGE_KEY_CONFIG, JSON.stringify(activeConfig));
-      } catch (e) {
-        console.warn("Не удалось сохранить настройки", e);
-      }
-    }
+        if (!currentUser) return;
 
-    // Загрузка / сохранение состояния игры
-    function loadState() {
-      try {
-        const raw = localStorage.getItem(STORAGE_KEY_STATE);
-        if (raw) {
-          const parsed = JSON.parse(raw);
-          if (parsed) {
-            state.authenticated = Boolean(parsed.authenticated);
-            state.score = Number(parsed.score) || 0;
-            state.playedIds = Array.isArray(parsed.playedIds) ? parsed.playedIds : [];
+        configDocRef = doc(db, 'artifacts', appId, 'public', 'data', 'quiz_config', 'main');
+
+        // Подписка на обновления настроек в реальном времени (для всех устройств)
+        onSnapshot(
+          configDocRef,
+          (snap) => {
+            if (snap.exists()) {
+              const data = snap.data();
+              if (data && data.quizDataJson) {
+                try {
+                  const parsedData = JSON.parse(data.quizDataJson);
+                  if (Array.isArray(parsedData)) {
+                    activeConfig = {
+                      secretCode: data.secretCode || SECRET_CODE,
+                      quizTitle: data.quizTitle || QUIZ_TITLE,
+                      quizData: parsedData
+                    };
+                    applyConfigToUI();
+                  }
+                } catch (err) {
+                  console.warn("Ошибка разбора данных квиза", err);
+                }
+              }
+            }
+          },
+          (error) => {
+            console.warn("Ошибка синхронизации настроек:", error);
           }
-        }
+        );
       } catch (e) {
-        console.warn("Не удалось загрузить прогресс игры", e);
+        console.warn("Не удалось подключить облачное сохранение", e);
       }
     }
 
-    function saveState() {
+    async function saveConfigToCloud() {
+      if (!currentUser || !configDocRef) return;
       try {
-        localStorage.setItem(STORAGE_KEY_STATE, JSON.stringify(state));
+        await setDoc(configDocRef, {
+          secretCode: activeConfig.secretCode,
+          quizTitle: activeConfig.quizTitle,
+          quizDataJson: JSON.stringify(activeConfig.quizData),
+          updatedAt: Date.now()
+        });
       } catch (e) {
-        console.warn("Не удалось сохранить прогресс игры", e);
+        console.warn("Не удалось сохранить настройки в облако", e);
       }
     }
 
@@ -814,9 +861,27 @@
 
       answerSection.classList.add("hidden");
       judgeButtons.classList.add("hidden");
-      showAnswerBtn.classList.remove("hidden");
-      correctBtn.textContent = `Правильно (+${q.points})`;
-      wrongBtn.textContent = `Неправильно (-${q.points})`;
+
+      if (q.isModifierInvert) {
+        showAnswerBtn.classList.add("hidden");
+        answerSection.classList.remove("hidden");
+        modalAnswerText.textContent = `Счёт изменится: ${state.score} → ${state.score === 0 ? 0 : -state.score} (200 баллов не снимаются и не добавляются)`;
+        judgeButtons.classList.remove("hidden");
+        correctBtn.textContent = "Применить модификатор";
+        wrongBtn.classList.add("hidden");
+      } else if (q.isModifierHints) {
+        showAnswerBtn.classList.add("hidden");
+        answerSection.classList.remove("hidden");
+        modalAnswerText.textContent = q.answer;
+        judgeButtons.classList.remove("hidden");
+        correctBtn.textContent = "Понятно (закрыть)";
+        wrongBtn.classList.add("hidden");
+      } else {
+        showAnswerBtn.classList.remove("hidden");
+        correctBtn.textContent = `Правильно (+${q.points})`;
+        wrongBtn.textContent = `Неправильно (-${q.points})`;
+        wrongBtn.classList.remove("hidden");
+      }
 
       questionModal.classList.remove("hidden");
       document.body.style.overflow = "hidden";
@@ -836,13 +901,16 @@
         state.playedIds.push(activeQuestion.id);
       }
 
-      if (isCorrect) {
+      if (activeQuestion.isModifierInvert) {
+        state.score = state.score === 0 ? 0 : -state.score;
+      } else if (activeQuestion.isModifierHints) {
+        // Баллы не изменяются
+      } else if (isCorrect) {
         state.score += Number(activeQuestion.points) || 0;
       } else {
         state.score -= Number(activeQuestion.points) || 0;
       }
 
-      saveState();
       updateScore();
       renderBoard();
       closeQuestionModal();
@@ -857,7 +925,6 @@
       if (entered === expected) {
         loginError.classList.add("hidden");
         state.authenticated = true;
-        saveState();
         updateScreenVisibility();
       } else {
         loginError.classList.remove("hidden");
@@ -867,7 +934,6 @@
     resetBtn.addEventListener("click", () => {
       state.score = 0;
       state.playedIds = [];
-      saveState();
       updateScore();
       renderBoard();
     });
@@ -875,7 +941,6 @@
     logoutBtn.addEventListener("click", () => {
       state.authenticated = false;
       codeInput.value = "";
-      saveState();
       updateScreenVisibility();
     });
 
@@ -1015,7 +1080,7 @@
       }
     });
 
-    adminSaveBtn.addEventListener("click", () => {
+    adminSaveBtn.addEventListener("click", async () => {
       activeConfig.quizTitle = adminTitleInput.value.trim() || QUIZ_TITLE;
       activeConfig.secretCode = adminCodeInput.value.trim() || SECRET_CODE;
 
@@ -1040,28 +1105,28 @@
         }
       });
 
-      saveConfig();
-      document.title = activeConfig.quizTitle;
-      loginTitle.textContent = activeConfig.quizTitle;
-      gameTitle.textContent = activeConfig.quizTitle;
-      renderBoard();
+      await saveConfigToCloud();
+      applyConfigToUI();
 
       adminSavedBadge.classList.remove("hidden");
       setTimeout(() => adminSavedBadge.classList.add("hidden"), 2000);
     });
 
-    adminResetDefaultsBtn.addEventListener("click", () => {
-      localStorage.removeItem(STORAGE_KEY_CONFIG);
+    adminResetDefaultsBtn.addEventListener("click", async () => {
       activeConfig = {
         secretCode: SECRET_CODE,
         quizTitle: QUIZ_TITLE,
         quizData: structuredClone(QUIZ_DATA)
       };
-      document.title = activeConfig.quizTitle;
-      loginTitle.textContent = activeConfig.quizTitle;
-      gameTitle.textContent = activeConfig.quizTitle;
+      if (currentUser && configDocRef) {
+        try {
+          await deleteDoc(configDocRef);
+        } catch (e) {
+          console.warn("Не удалось удалить облачные настройки", e);
+        }
+      }
+      applyConfigToUI();
       renderAdminFields();
-      renderBoard();
     });
 
     // Создание лёгкого новогоднего снегопада
@@ -1085,15 +1150,10 @@
     // Инициализация приложения
     function init() {
       initSnow();
-      loadConfig();
-      document.title = activeConfig.quizTitle;
-      loginTitle.textContent = activeConfig.quizTitle;
-      gameTitle.textContent = activeConfig.quizTitle;
-
-      loadState();
+      applyConfigToUI();
       updateScore();
-      renderBoard();
       updateScreenVisibility();
+      initCloudSync();
     }
 
     init();
